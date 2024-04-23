@@ -3,6 +3,8 @@
 
 #include "bmp.h"
 
+#define BMP_FILE_HEADER_SIZE 14
+
 #define BMP_ERROR(o, file)                      \
                                                 \
         printf("[%s] error: %s\n", file, o);    \
@@ -12,10 +14,14 @@
 // note: bitmap stores pixel data in BGRA order
 // note: bitmap stores pixels in a "bottom-up" order (starting a the lower left corner)
 
+// note: bitmaps with a bit depth of 16 use RGB565 or RGB555 color encoding formats
+
 bmp_t *bmp_decode(const char *path)
 {
     FILE *file;
     bmp_t *image;
+
+    uint32_t dib_header_size;
 
     // the offset to the start of the pixel array
     uint32_t pixel_array_offset;
@@ -45,13 +51,38 @@ bmp_t *bmp_decode(const char *path)
 
     fseek(file, 4, SEEK_CUR);
     fread(&pixel_array_offset, sizeof(uint32_t), 1, file);
-
-    fseek(file, 4, SEEK_CUR);
+    fread(&dib_header_size, sizeof(uint32_t), 1, file);
     fread(&image->width, sizeof(uint32_t), 1, file);
     fread(&image->height, sizeof(uint32_t), 1, file);
 
     fseek(file, 2, SEEK_CUR);
     fread(&image->bit_depth, sizeof(uint16_t), 1, file);
+
+    // 14 bytes (file header) + 16 bytes into DIB header
+    fseek(file, BMP_FILE_HEADER_SIZE + 16, SEEK_SET);
+    fread(&image->compression, sizeof(uint32_t), 1, file);
+
+    // specifically used for images with a bit depth of 16
+    uint32_t red_mask, green_mask, blue_mask;
+
+    // determine whether a 16-bit BMP uses RGB565 or RGB555
+    if (image->bit_depth == 16 && image->compression == BI_BITFIELDS)
+    {
+        fseek(file, BMP_FILE_HEADER_SIZE + dib_header_size, SEEK_SET);
+        fread(&red_mask, sizeof(uint32_t), 1, file);
+        fread(&green_mask, sizeof(uint32_t), 1, file);
+        fread(&blue_mask, sizeof(uint32_t), 1, file);
+    }
+    else
+    {
+        // default mask values
+        red_mask = 0x7C00;
+        green_mask = 0x03E0;
+        blue_mask = 0x001F;
+    }
+
+    // 6 bits for green
+    int is_rgb565 = (green_mask == 0x07E0);
 
     // bits per row
     uint32_t row_bits = image->width * image->bit_depth;
@@ -88,11 +119,36 @@ bmp_t *bmp_decode(const char *path)
     // decode depending on the bit depth of the image
     switch (image->bit_depth)
     {
-        // TODO: add suport for bit depths of: 16, 8, 4, 1
-        // bitmaps with a bit depth of 16 use RGB565 or RGB555 color encoding formats
+        // TODO: add suport for bit depths of: 8, 4, 1
         // bitmaps with a bit depth of 8 or lower don't use a fixed color table (a use of color palette is required)
 
         uint8_t b, g, r, a;
+
+        case 16:
+            for (size_t y = 0; y < image->height; y++)
+            {
+                uint8_t *row = pixel_data + y * padded_row_bytes;
+
+                for (size_t x = 0; x < image->width; x++)
+                {
+                    uint16_t pixel = *(uint16_t *) (row + x * 2);
+
+                    // RGB555: 5 bits each
+                    // RGB565: 5 bits red, 6 bits green, 5 bits blue
+
+                    b = pixel & 0x1F;
+                    g = is_rgb565 ? ((pixel >> 5) & 0x3F) : ((pixel >> 5) & 0x1F);
+                    r = is_rgb565 ? ((pixel >> 11) & 0x1F) : ((pixel >> 10) & 0x1F);
+
+                    // scale to 8-bit
+                    b = (b << 3) | (b >> 2);
+                    g = is_rgb565 ? ((g << 2) | (g >> 4)) : ((g << 3) | (g >> 2));
+                    r = (r << 3) | (r >> 2);
+
+                    image->data[image->width * (image->height - 1 - y) + x] = 0xFF000000 | (b << 16) | (g << 8) | r;
+                }
+            }
+        break;
 
         case 24:
             for (size_t y = 0; y < image->height; y++)
