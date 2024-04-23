@@ -88,9 +88,27 @@ bmp_t *bmp_decode(const char *path)
     // decode depending on the bit depth of the image
     switch (image->bit_depth)
     {
-        // TODO: add suport for bit depths of: 24, 16, 8, 4, 1
+        // TODO: add suport for bit depths of: 16, 8, 4, 1
         // bitmaps with a bit depth of 16 use RGB565 or RGB555 color encoding formats
         // bitmaps with a bit depth of 8 or lower don't use a fixed color table (a use of color palette is required)
+
+        uint8_t b, g, r, a;
+
+        case 24:
+            for (size_t y = 0; y < image->height; y++)
+            {
+                uint8_t *row = pixel_data + y * padded_row_bytes;
+
+                for (size_t x = 0; x < image->width; x++)
+                {
+                    b = row[x * 3 + 0];
+                    g = row[x * 3 + 1];
+                    r = row[x * 3 + 2];
+
+                    image->data[image->width * (image->height - 1 - y) + x] = 0xFF000000 | (b << 16) | (g << 8) | r;
+                }
+            }
+        break;
 
         case 32:
             for (size_t y = 0; y < image->height; y++)
@@ -99,10 +117,10 @@ bmp_t *bmp_decode(const char *path)
 
                 for (size_t x = 0; x < image->width; x++)
                 {
-                    uint8_t b = row[x * 4 + 0];
-                    uint8_t g = row[x * 4 + 1];
-                    uint8_t r = row[x * 4 + 2];
-                    uint8_t a = row[x * 4 + 3];
+                    b = row[x * 4 + 0];
+                    g = row[x * 4 + 1];
+                    r = row[x * 4 + 2];
+                    a = row[x * 4 + 3];
 
                     image->data[image->width * (image->height - 1 - y) + x] = (a << 24) | (b << 16) | (g << 8) | r;
                 }
