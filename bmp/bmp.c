@@ -1,0 +1,93 @@
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "bmp.h"
+
+// note: bitmap stores pixel data in BGRA order
+// note: bitmap stores pixels in a "bottom-up" order (starting a the lower left corner)
+
+bmp_t *bmp_decode(const char *path)
+{
+    FILE *file;
+    bmp_t *image;
+
+    // the offset to the start of the pixel array
+    uint32_t pixel_array_offset;
+
+    // storage size in bytes,
+    // used to determine how much memory to allocate for the pixel data,
+    // influenced by the image's bit depth and size
+    uint32_t storage_bytes;
+
+    file = fopen(path, "rb");
+
+    // allocate memory for the image
+    image = (bmp_t *) malloc(sizeof(bmp_t));
+
+    fseek(file, 2, SEEK_CUR);
+    fread(&image->size, sizeof(uint32_t), 1, file);
+
+    fseek(file, 4, SEEK_CUR);
+    fread(&pixel_array_offset, sizeof(uint32_t), 1, file);
+
+    fseek(file, 4, SEEK_CUR);
+    fread(&image->width, sizeof(uint32_t), 1, file);
+    fread(&image->height, sizeof(uint32_t), 1, file);
+
+    fseek(file, 2, SEEK_CUR);
+    fread(&image->bit_depth, sizeof(uint16_t), 1, file);
+
+    // bits per row
+    uint32_t row_bits = image->width * image->bit_depth;
+
+    // bytes per row (adding 7 ensures ceiling division)
+    uint32_t row_bytes = (row_bits -1) >> 3;
+
+    // round row size up to the nearest multiple of 4,
+    // since each row of pixel data in a BMP file must be aligned to 4-byte boundaries
+    uint32_t padded_row_bytes = (row_bytes + 3) & ~3;
+
+    // total storage size including padding
+    storage_bytes = padded_row_bytes * image->height;
+
+    // allocate memory for the raw pixel data
+    uint8_t *pixel_data = (uint8_t *) malloc(storage_bytes);
+
+    fseek(file, pixel_array_offset, SEEK_SET);
+    fread(pixel_data, sizeof(uint8_t), storage_bytes, file);
+
+    // allocate memory for the processed pixel data
+    image->data = (uint32_t *) malloc(storage_bytes);
+
+    // decode depending on the bit depth of the image
+    switch (image->bit_depth)
+    {
+        // TODO: add suport for bit depths of: 24, 16, 8, 4, 1
+        // bitmaps with a bit depth of 16 use RGB565 or RGB555 color encoding formats
+        // bitmaps with a bit depth of 8 or lower don't use a fixed color table (a use of color palette is required)
+
+        case 32:
+            for (size_t y = 0; y < image->height; y++)
+            {
+                uint8_t *row = pixel_data + y * padded_row_bytes;
+
+                for (size_t x = 0; x < image->width; x++)
+                {
+                    uint8_t b = row[x * 4 + 0];
+                    uint8_t g = row[x * 4 + 1];
+                    uint8_t r = row[x * 4 + 2];
+                    uint8_t a = row[x * 4 + 3];
+
+                    image->data[image->width * (image->height - 1 - y) + x] = (a << 24) | (b << 16) | (g << 8) | r;
+                }
+            }
+        break;
+
+        default:
+            exit(EXIT_FAILURE);
+    }
+
+    fclose(file);
+
+    return image;
+}
