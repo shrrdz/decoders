@@ -78,7 +78,7 @@ bmp_t *bmp_decode(const char *path)
     fread(pixel_data, sizeof(uint8_t), storage_bytes, file);
 
     // allocate memory for the processed pixel data
-    image->data = (uint32_t *) malloc(storage_bytes);
+    image->data = (uint32_t *) malloc(image->width * image->height * sizeof(uint32_t));
 
     if (!image->data)
     {
