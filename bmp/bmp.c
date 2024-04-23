@@ -3,6 +3,12 @@
 
 #include "bmp.h"
 
+#define BMP_ERROR(o, file)                      \
+                                                \
+        printf("[%s] error: %s\n", file, o);    \
+                                                \
+        exit(EXIT_FAILURE);
+
 // note: bitmap stores pixel data in BGRA order
 // note: bitmap stores pixels in a "bottom-up" order (starting a the lower left corner)
 
@@ -21,10 +27,20 @@ bmp_t *bmp_decode(const char *path)
 
     file = fopen(path, "rb");
 
+    if (!file)
+    {
+        BMP_ERROR("could not locate file", path);
+    }
+
+    // first two bytes of each BMP file should be "BM"
+    if (fgetc(file) != 0x42 || fgetc(file) != 0x4D)
+    {
+        BMP_ERROR("first two bytes in the file's header are not 'BM'", path);
+    }
+
     // allocate memory for the image
     image = (bmp_t *) malloc(sizeof(bmp_t));
 
-    fseek(file, 2, SEEK_CUR);
     fread(&image->size, sizeof(uint32_t), 1, file);
 
     fseek(file, 4, SEEK_CUR);
@@ -53,11 +69,21 @@ bmp_t *bmp_decode(const char *path)
     // allocate memory for the raw pixel data
     uint8_t *pixel_data = (uint8_t *) malloc(storage_bytes);
 
+    if (!pixel_data)
+    {
+        BMP_ERROR("failed to allocate memory for the raw pixel data", path);
+    }
+
     fseek(file, pixel_array_offset, SEEK_SET);
     fread(pixel_data, sizeof(uint8_t), storage_bytes, file);
 
     // allocate memory for the processed pixel data
     image->data = (uint32_t *) malloc(storage_bytes);
+
+    if (!image->data)
+    {
+        BMP_ERROR("failed to allocate memory for the processed pixel data", path);
+    }
 
     // decode depending on the bit depth of the image
     switch (image->bit_depth)
@@ -83,8 +109,7 @@ bmp_t *bmp_decode(const char *path)
             }
         break;
 
-        default:
-            exit(EXIT_FAILURE);
+        default: BMP_ERROR("unsupported bit depth", path);
     }
 
     fclose(file);
