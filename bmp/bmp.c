@@ -15,6 +15,7 @@
 // note: bitmap stores pixels in a "bottom-up" order (starting a the lower left corner)
 
 // note: bitmaps with a bit depth of 16 use RGB565 or RGB555 color encoding formats
+// note: bitmaps with a bit depth of 8 or lower don't use a fixed color table (a use of color palette is required)
 
 bmp_t *bmp_decode(const char *path)
 {
@@ -30,6 +31,10 @@ bmp_t *bmp_decode(const char *path)
     // used to determine how much memory to allocate for the pixel data,
     // influenced by the image's bit depth and size
     uint32_t storage_bytes;
+
+    // palette is used only if the image's bit depth is of 8 or lower,
+    // since the colors are indexed from that point on
+    uint32_t *palette;
 
     file = fopen(path, "rb");
 
@@ -119,10 +124,40 @@ bmp_t *bmp_decode(const char *path)
     // decode depending on the bit depth of the image
     switch (image->bit_depth)
     {
-        // TODO: add suport for bit depths of: 8, 4, 1
-        // bitmaps with a bit depth of 8 or lower don't use a fixed color table (a use of color palette is required)
+        // TODO: add suport for bit depths of: 4, 1
 
         uint8_t b, g, r, a;
+
+        case 8:
+            // color palette (256 entries of 4 bytes each)
+            palette = (uint32_t *) malloc(256 * sizeof(uint32_t));
+
+            // start of the color palette
+            fseek(file, BMP_FILE_HEADER_SIZE + dib_header_size, SEEK_SET);
+
+            for (size_t i = 0; i < 256; i++)
+            {
+                fread(&b, sizeof(uint8_t), 1, file);
+                fread(&g, sizeof(uint8_t), 1, file);
+                fread(&r, sizeof(uint8_t), 1, file);
+                fread(&a, sizeof(uint8_t), 1, file);
+
+                palette[i] = 0xFF000000 | (b << 16) | (g << 8) | r;
+            }
+
+            for (size_t y = 0; y < image->height; y++)
+            {
+                uint8_t *row = pixel_data + y * padded_row_bytes;
+
+                for (size_t x = 0; x < image->width; x++)
+                {
+                    // each pixel is 1 byte (index into a palette)
+                    uint8_t index = row[x];
+
+                    image->data[image->width * (image->height - 1 - y) + x] = palette[index];
+                }
+            }
+        break;
 
         case 16:
             for (size_t y = 0; y < image->height; y++)
