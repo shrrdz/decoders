@@ -124,9 +124,51 @@ bmp_t *bmp_decode(const char *path)
     // decode depending on the bit depth of the image
     switch (image->bit_depth)
     {
-        // TODO: add suport for bit depths of: 4, 1
+        // TODO: add suport for bit depth of 1
 
         uint8_t b, g, r, a;
+
+        case 4:
+            // color palette (16 entries of 4 bytes each)
+            palette = (uint32_t *) malloc(16 * sizeof(uint32_t));
+
+            // start of the color palette
+            fseek(file, BMP_FILE_HEADER_SIZE + dib_header_size, SEEK_SET);
+
+            for (size_t i = 0; i < 16; i++)
+            {
+                uint8_t b, g, r, a;
+
+                fread(&b, sizeof(uint8_t), 1, file);
+                fread(&g, sizeof(uint8_t), 1, file);
+                fread(&r, sizeof(uint8_t), 1, file);
+                fread(&a, sizeof(uint8_t), 1, file);
+
+                palette[i] = 0xFF000000 | (b << 16) | (g << 8) | r;
+            }
+
+            for (size_t y = 0; y < image->height; y++)
+            {
+                uint8_t *row = pixel_data + y * padded_row_bytes;
+
+                for (size_t x = 0; x < image->width; x++)
+                {
+                    // two pixels per byte
+                    uint8_t byte = row[x >> 1];
+
+                    // high nibble (first pixel)
+                    uint8_t high_nibble = (byte >> 4) & 0x0F;
+
+                    // low nibble (second pixel)
+                    uint8_t low_nibble = byte & 0x0F;
+
+                    // extract the correct nibble (half a byte)
+                    uint8_t index = (x & 1) ? low_nibble : high_nibble;
+
+                    image->data[image->width * (image->height - 1 - y) + x] = palette[index];
+                }
+            }
+        break;
 
         case 8:
             // color palette (256 entries of 4 bytes each)
