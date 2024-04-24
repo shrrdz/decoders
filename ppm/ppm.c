@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -30,6 +31,8 @@ ppm_t *ppm_decode(const char *path)
     // allocate memory for the image
     image = (ppm_t *) malloc(sizeof(ppm_t));
 
+    ppm_skip_comments(file);
+
     fscanf(file, "%hhu %hhu", &image->width, &image->height);
     fscanf(file, "%hhu", &image->max_color_value);
 
@@ -44,4 +47,36 @@ ppm_t *ppm_decode(const char *path)
     fclose(file);
 
     return image;
+}
+
+void ppm_skip_comments(FILE *file)
+{
+    int c;
+
+    for (;;)
+    {
+        c = fgetc(file);
+
+        // skip whitespace
+        while (isspace(c))
+        {
+            c = fgetc(file);
+        }
+
+        // a comment, skip the whole line
+        if (c == '#')
+        {
+            while (c != '\n' && c != EOF)
+            {
+                c = fgetc(file);
+            }
+        }
+        else
+        {
+            // not a comment, put the character back
+            ungetc(c, file);
+
+            return;
+        }
+    }
 }

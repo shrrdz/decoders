@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdio.h>
 #include <stdint.h>
 
 typedef struct ppm_pixel_t
@@ -18,3 +19,5 @@ typedef struct ppm_t
 ppm_t;
 
 ppm_t *ppm_decode(const char *path);
+
+void ppm_skip_comments(FILE *file);
