@@ -10,6 +10,38 @@
                                                 \
         exit(EXIT_FAILURE);
 
+static inline void ppm_skip_comments(FILE *file)
+{
+    int c;
+
+    for (;;)
+    {
+        c = fgetc(file);
+
+        // skip whitespace
+        while (isspace(c))
+        {
+            c = fgetc(file);
+        }
+
+        // a comment, skip the whole line
+        if (c == '#')
+        {
+            while (c != '\n' && c != EOF)
+            {
+                c = fgetc(file);
+            }
+        }
+        else
+        {
+            // not a comment, put the character back
+            ungetc(c, file);
+
+            return;
+        }
+    }
+}
+
 ppm_t *ppm_decode(const char *path)
 {
     FILE *file;
@@ -47,36 +79,4 @@ ppm_t *ppm_decode(const char *path)
     fclose(file);
 
     return image;
-}
-
-void ppm_skip_comments(FILE *file)
-{
-    int c;
-
-    for (;;)
-    {
-        c = fgetc(file);
-
-        // skip whitespace
-        while (isspace(c))
-        {
-            c = fgetc(file);
-        }
-
-        // a comment, skip the whole line
-        if (c == '#')
-        {
-            while (c != '\n' && c != EOF)
-            {
-                c = fgetc(file);
-            }
-        }
-        else
-        {
-            // not a comment, put the character back
-            ungetc(c, file);
-
-            return;
-        }
-    }
 }
