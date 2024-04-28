@@ -101,6 +101,14 @@ ppm_t *ppm_decode(const char *path)
         default: PPM_ERROR("invalid image format", path);
     }
 
+    // convert each pixel's color model to RGB 0-255
+    for (size_t i = 0; i < image->width * image->height; i++)
+    {
+        image->data[i].r *= (255 / image->max_color_value);
+        image->data[i].g *= (255 / image->max_color_value);
+        image->data[i].b *= (255 / image->max_color_value);
+    }
+
     fclose(file);
 
     return image;
