@@ -27,3 +27,6 @@ typedef enum bmp_compression
 } bmp_compression;
 
 bmp_t *bmp_decode(const char *path);
+
+void bmp_free(bmp_t *image);
+void bmp_free_data(bmp_t *image);

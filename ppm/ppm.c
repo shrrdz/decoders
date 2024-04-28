@@ -80,3 +80,16 @@ ppm_t *ppm_decode(const char *path)
 
     return image;
 }
+
+void ppm_free(ppm_t *image)
+{
+    free(image->data);
+    free(image);
+}
+
+void ppm_free_data(ppm_t *image)
+{
+    free(image->data);
+
+    image->data = NULL;
+}

@@ -18,3 +18,6 @@ typedef struct ppm_t
 ppm_t;
 
 ppm_t *ppm_decode(const char *path);
+
+void ppm_free(ppm_t *image);
+void ppm_free_data(ppm_t *image);

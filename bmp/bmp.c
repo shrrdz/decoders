@@ -301,3 +301,16 @@ bmp_t *bmp_decode(const char *path)
 
     return image;
 }
+
+void bmp_free(bmp_t *image)
+{
+    free(image->data);
+    free(image);
+}
+
+void bmp_free_data(bmp_t *image)
+{
+    free(image->data);
+
+    image->data = NULL;
+}
