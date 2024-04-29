@@ -62,7 +62,7 @@ ppm_t *ppm_decode(const char *path)
     }
 
     // first byte of each PPM file should be "P"
-    if (fgetc(file) != 0x50)
+    if (fgetc(file) != 'P')
     {
         PPM_ERROR("invalid image format", path);
     }
@@ -85,7 +85,7 @@ ppm_t *ppm_decode(const char *path)
 
     switch (file_type)
     {
-        case 0x33:
+        case '3':
             for (size_t i = 0; i < image->width * image->height; i++)
             {
                 ppm_read_byte(file, &image->data[i].r);
@@ -94,7 +94,7 @@ ppm_t *ppm_decode(const char *path)
             }
         break;
 
-        case 0x36:
+        case '6':
             fread(image->data, sizeof(ppm_pixel_t), image->width * image->height, file);
         break;
 

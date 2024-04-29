@@ -44,7 +44,7 @@ bmp_t *bmp_decode(const char *path)
     }
 
     // first two bytes of each BMP file should be "BM"
-    if (fgetc(file) != 0x42 || fgetc(file) != 0x4D)
+    if (fgetc(file) != 'B' || fgetc(file) != 'M')
     {
         BMP_ERROR("first two bytes in the file's header are not 'BM'", path);
     }
